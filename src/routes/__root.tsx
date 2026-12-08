@@ -2,6 +2,7 @@
 
 import React from "react";
 import { HeroUIProvider, ToastProvider } from "@heroui/react";
+import type { I18nContext } from "@oxiul/i18n";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,7 +19,6 @@ import {
 import { moderatorKeysSchema } from "~/server/schemas";
 import appCss from "~/styles/app.css?url";
 import { getCookies } from "~/utils/cookies";
-import type { createI18nContext } from "~/utils/i18n";
 import { TRPCProvider, getTrpcClient } from "~/utils/trpc";
 
 const RootComponent = () => {
@@ -41,7 +41,7 @@ export type RouterContext = {
 	queryClient: QueryClient & {
 		context: RouterContext;
 	};
-	i18n: ReturnType<typeof createI18nContext>;
+	i18n: I18nContext;
 };
 
 // We need loader to go before props that use it
@@ -55,7 +55,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 				? undefined
 				: decodeURIComponent(cookies[MODERATOR_COOKIE_KEYS]),
 		);
-		await context.i18n.loadNamespace("default");
+		await context.i18n.loadNamespaces();
 		return {
 			moderatorKeys: moderatorKeysParseResult.success
 				? moderatorKeysParseResult.data

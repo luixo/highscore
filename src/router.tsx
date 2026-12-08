@@ -7,17 +7,15 @@ import { DefaultCatchBoundary } from "~/components/default-catch-boundary";
 import { NotFound } from "~/components/not-found";
 import type { RouterContext } from "~/routes/__root";
 import { getCookies } from "~/utils/cookies";
-import { createI18nContext } from "~/utils/i18n";
+import { createAppI18n } from "~/utils/i18n";
 import { queryClientConfig } from "~/utils/query";
 import { routeTree } from "./routeTree.gen";
-import { getLanguage } from "./utils/i18n-internal";
 
-export const getRouter = async () => {
+export const getRouter = () => {
 	const queryClient = new QueryClient(
 		queryClientConfig,
 	) as RouterContext["queryClient"];
-	const initialLanguage = await getLanguage();
-	const i18n = createI18nContext(initialLanguage);
+	const i18n = createAppI18n();
 	const context = {
 		cookies: getCookies(),
 		i18n,
@@ -35,7 +33,8 @@ export const getRouter = async () => {
 			i18n: i18n.serializeContext(),
 		}),
 		hydrate: async (dehydratedData) => {
-			await i18n.onHydrate(dehydratedData.i18n);
+			await i18n.loadResources(dehydratedData.i18n);
+			await i18n.loadNamespaces();
 		},
 		routeTree,
 	});

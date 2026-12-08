@@ -1,17 +1,34 @@
-import type { PropsWithChildren } from "react";
-import { createInstance } from "i18next";
-import {
-	I18nextProvider as I18NextProviderRaw,
-	useTranslation as useTranslationRaw,
-} from "react-i18next";
-import { clone } from "remeda";
-import {
-	COOKIE_LANGUAGE_NAME,
-	getBackendModule,
-	i18nInitOptions,
-} from "~/utils/i18n-internal";
-import type { Language, Namespace } from "~/utils/language";
+import { createI18nContext, getLanguageFromRequest } from "@oxiul/i18n";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { useTranslation as useTranslationRaw } from "react-i18next";
+import { getRequest } from "~/server/request";
+import type { Language } from "~/utils/language";
+import { domain } from "~/utils/language";
 import { DAY } from "~/utils/time";
+
+const COOKIE_LANGUAGE_NAME = "LANGUAGE";
+const getHeaders = createIsomorphicFn()
+	.server(() => getRequest().headers)
+	.client(() => undefined);
+
+const catalogs = {
+	en: () => import("~/locales/en/default.json"),
+	ru: () => import("~/locales/ru/default.json"),
+};
+
+export const createAppI18n = () =>
+	createI18nContext({
+		backend: async ({ language }) => {
+			const { default: catalog } = await catalogs[language]();
+			return catalog;
+		},
+		domain,
+		initialLanguage: getLanguageFromRequest({
+			cookieName: COOKIE_LANGUAGE_NAME,
+			domain,
+			headers: getHeaders(),
+		}),
+	});
 
 export const useTranslation = () => {
 	const translation = useTranslationRaw();
@@ -31,47 +48,5 @@ export const useTranslation = () => {
 		language: translation.i18n.language as Language,
 		ready: translation.ready,
 		t: translation.t,
-	};
-};
-
-/*
-  i18n flow
-
-  Server:
-  - instance is created on server (with fixed lng & loaded resources)
-  - server provides instance via `Provider`
-  
-  Client:
-  - instance lng & resources are dehydrated to client via `serializeContext`
-  - client hydrates them via `onHydrate`
-  - client provides hydrated instance via `Provider`
-*/
-export const createI18nContext = (initialLanguage: Language) => {
-	// Options are cloned because i18next mutates properties inline
-	// causing different request to get same e.g. namespaces
-	const instance = createInstance(clone(i18nInitOptions)).use(
-		getBackendModule(),
-	);
-	const serializeContext = () => ({
-		data: instance.store.data,
-		language: instance.language as Language,
-	});
-	return {
-		Provider: ({ children }: PropsWithChildren) => (
-			<I18NextProviderRaw i18n={instance}>{children}</I18NextProviderRaw>
-		),
-		getTranslation: () => instance.getFixedT(initialLanguage),
-		loadNamespace: async (namespace: Namespace) => {
-			await instance
-				.init({ lng: initialLanguage })
-				.then(() => instance.loadNamespaces(namespace));
-		},
-		onHydrate: async (serializedData: ReturnType<typeof serializeContext>) => {
-			await instance.init({
-				lng: serializedData.language,
-				resources: serializedData.data,
-			});
-		},
-		serializeContext,
 	};
 };
